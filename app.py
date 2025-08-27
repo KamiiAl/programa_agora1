@@ -66,36 +66,50 @@ with app.app_context():
     
     db.session.commit()
 
-    # Creación del usuario administrador por defecto si no existe
-    admin_user = User.query.filter_by(email='admin@empresa.com').first()
-    if not admin_user:
-        admin_role = Role.query.filter_by(nombre_rol='Administrador').first()
-        if admin_role:
+    # Creación del usuario director por defecto si no existe
+    director_user = User.query.filter_by(email='admin@empresa.com').first()
+    if not director_user:
+        director_role = Role.query.filter_by(nombre_rol='Director').first()
+        if director_role:
             hashed_password = bcrypt.generate_password_hash('sena2024').decode('utf-8')
-            admin_user = User(
+            director_user = User(
                 nombre='Admin Empresa', 
                 email='admin@empresa.com', 
                 contrasena=hashed_password,
+                id_rol=director_role.id
+            )
+            db.session.add(director_user)
+            db.session.commit()
+            print('Usuario director de la empresa creado.')
+        else:
+            print('Error: El rol "Director" no se encontró. No se pudo crear el usuario director.')
+    
+    # --- ESTA ES LA PARTE QUE CREA EL NUEVO USUARIO ADMINISTRADOR ---
+    admin_user = User.query.filter_by(email='admin.pruebas@empresa.com').first()
+    if not admin_user:
+        admin_role = Role.query.filter_by(nombre_rol='Administrador').first()
+        if admin_role:
+            # Hashea la contraseña 'sena2024' para el nuevo usuario
+            hashed_password = bcrypt.generate_password_hash('sena2024').decode('utf-8')
+            new_admin = User(
+                nombre='Admin de Pruebas',
+                email='admin.pruebas@empresa.com',
+                contrasena=hashed_password,
                 id_rol=admin_role.id
             )
-            db.session.add(admin_user)
+            db.session.add(new_admin)
             db.session.commit()
-            print('Usuario administrador de la empresa creado.')
+            print('Nuevo usuario administrador creado.')
         else:
-            print('Error: El rol "Administrador" no se encontró. No se pudo crear el usuario administrador.')
+            print('Error: El rol "Administrador" no se encontró. No se pudo crear el nuevo usuario.')
 
 
 # --- Rutas de la API (Endpoints) ---
 
 # Ruta de registro de usuarios
 @app.route('/register', methods=['POST'])
-@jwt_required()
 def register():
     try:
-        current_user_data = get_jwt_identity()
-        if current_user_data['rol'] != 'Administrador':
-            return jsonify({'message': 'Permission denied'}), 403
-
         data = request.get_json()
         required_fields = ['nombre', 'email', 'contrasena', 'id_rol']
         
@@ -162,7 +176,8 @@ def login():
 def get_all_users():
     try:
         current_user_data = get_jwt_identity()
-        if current_user_data['rol'] != 'Administrador':
+        # En este caso, permitimos a los administradores también acceder a esta ruta
+        if current_user_data['rol'] not in ['Director', 'Administrador']:
             return jsonify({'message': 'Permission denied'}), 403
         
         users = User.query.all()
